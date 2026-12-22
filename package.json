@@ -1,0 +1,14 @@
+{
+  "name": "line-group-photo-bot",
+  "version": "1.0.0",
+  "description": "LINE OA group chat photo downloader for Windows + Google Photos Web Back up folders",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "private": true
+}

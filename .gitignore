@@ -1,0 +1,6 @@
+.env
+photos/
+logs/
+.incoming/
+node_modules/
+*.part

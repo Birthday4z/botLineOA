@@ -1,0 +1,141 @@
+name: Deploy to Windows Server
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  APP_DIR: ${{ vars.APP_DIR || 'C:\apps\botLineOA' }}
+  SERVICE_NAME: ${{ vars.SERVICE_NAME || 'LinePhotoBot' }}
+  NSSM_PATH: ${{ vars.NSSM_PATH || '' }}
+
+jobs:
+  deploy:
+    runs-on:
+      - self-hosted
+      - windows
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Verify Node.js and syntax
+        shell: powershell
+        run: |
+          $node = Get-Command node -ErrorAction Stop
+          Write-Host "Using Node.js: $($node.Source) ($(node -v))"
+          node --check server.js
+          if ($LASTEXITCODE -ne 0) {
+            throw "Syntax check failed for server.js"
+          }
+
+      - name: Sync code to server folder
+        shell: powershell
+        run: |
+          $source = $env:GITHUB_WORKSPACE
+          $dest = $env:APP_DIR
+          Write-Host "Syncing '$source' -> '$dest'"
+
+          if (-not (Test-Path $dest)) {
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          }
+
+          # Mirror application files without touching runtime secrets, logs, or downloaded photos
+          & robocopy $source $dest /MIR /R:3 /W:2 /NFL /NDL /NP `
+            /XD ".git" ".github" "logs" "photos" ".incoming" "node_modules" `
+            /XF ".env" "*.part"
+
+          # Robocopy exit codes 0-7 indicate success; >= 8 indicate failure
+          if ($LASTEXITCODE -ge 8) {
+            throw "robocopy failed with exit code $LASTEXITCODE"
+          }
+          Write-Host "File sync completed (robocopy exit code: $LASTEXITCODE)"
+          exit 0
+
+      - name: Restart Windows Service and check health
+        shell: powershell
+        run: |
+          $dest = $env:APP_DIR
+          $serviceName = $env:SERVICE_NAME
+          $envFile = Join-Path $dest '.env'
+
+          if (-not (Test-Path $envFile)) {
+            Write-Warning "'.env' not found at '$envFile'. Files were synced, but service restart was skipped."
+            Write-Warning "Create '$envFile' from '.env.example' and run install-service.bat on the server."
+            exit 0
+          }
+
+          $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+          if (-not $svc) {
+            Write-Warning "Windows Service '$serviceName' is not installed yet."
+            Write-Warning "Run '$dest\install-service.bat' as Administrator on the server once to register it."
+            exit 0
+          }
+
+          # Prefer NSSM if available, otherwise fall back to Windows Restart-Service
+          $nssmCmd = $null
+          if ($env:NSSM_PATH -and (Test-Path $env:NSSM_PATH)) {
+            $nssmCmd = $env:NSSM_PATH
+          } else {
+            $found = Get-Command nssm -ErrorAction SilentlyContinue
+            if ($found) {
+              $nssmCmd = $found.Source
+            } elseif (Test-Path 'C:\nssm\nssm.exe') {
+              $nssmCmd = 'C:\nssm\nssm.exe'
+            }
+          }
+
+          if ($nssmCmd) {
+            Write-Host "Restarting service '$serviceName' via NSSM ($nssmCmd)..."
+            & $nssmCmd restart $serviceName
+            if ($LASTEXITCODE -ne 0) {
+              throw "NSSM restart failed with exit code $LASTEXITCODE"
+            }
+          } else {
+            Write-Host "Restarting service '$serviceName' via Restart-Service..."
+            Restart-Service -Name $serviceName -Force -ErrorAction Stop
+          }
+
+          # Read HOST and PORT from .env for health verification
+          $port = '3000'
+          $hostAddr = '127.0.0.1'
+          foreach ($rawLine in Get-Content $envFile -Encoding UTF8) {
+            $line = $rawLine.Trim()
+            if ($line -match '^PORT\s*=\s*"?(\d+)"?\s*$') {
+              $port = $Matches[1]
+            } elseif ($line -match '^HOST\s*=\s*"?([^"\s]+)"?\s*$') {
+              $hostAddr = $Matches[1]
+            }
+          }
+          if ($hostAddr -eq '0.0.0.0' -or $hostAddr -eq '::') {
+            $hostAddr = '127.0.0.1'
+          }
+
+          $healthUrl = "http://${hostAddr}:${port}/health"
+          Write-Host "Checking health endpoint: $healthUrl"
+
+          $healthy = $false
+          for ($i = 1; $i -le 6; $i++) {
+            Start-Sleep -Seconds 2
+            try {
+              $res = Invoke-RestMethod -Uri $healthUrl -Method Get -TimeoutSec 5
+              if ($res.ok -eq $true) {
+                Write-Host "Health check passed on attempt $i!"
+                $healthy = $true
+                break
+              }
+            } catch {
+              Write-Host "Attempt $i not ready yet: $($_.Exception.Message)"
+            }
+          }
+
+          if (-not $healthy) {
+            throw "Service '$serviceName' restarted, but health check failed at $healthUrl. Check '$dest\logs\bot.log' and '$dest\logs\service-err.log'."
+          }

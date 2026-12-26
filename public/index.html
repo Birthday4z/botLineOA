@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LINE Photo Bot — Admin Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Loading Screen -->
+  <div id="view-loading" class="center-screen">
+    <div class="card compact">
+      <div class="spinner"></div>
+      <p class="muted">กำลังโหลดระบบ...</p>
+    </div>
+  </div>
+
+  <!-- Setup Wizard (First Run) -->
+  <div id="view-setup" class="center-screen hidden">
+    <div class="card wizard-card">
+      <div class="brand-header">
+        <div class="brand-logo">LP</div>
+        <div>
+          <h1>ตั้งค่าเริ่มต้น LINE Photo Bot</h1>
+          <p class="muted">ตั้งค่าเพียงครั้งแรกครั้งเดียว พร้อมใช้งานทันทีโดยไม่ต้องแก้ไฟล์ .env</p>
+        </div>
+      </div>
+
+      <form id="setup-form" class="stack-lg">
+        <section class="wizard-section">
+          <h2>1. สร้างรหัสผ่านผู้ดูแล (Admin)</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span>รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</span>
+              <input type="password" id="setup-password" required minlength="6" autocomplete="new-password" />
+            </label>
+            <label class="field">
+              <span>ยืนยันรหัสผ่านอีกครั้ง</span>
+              <input type="password" id="setup-password-confirm" required minlength="6" autocomplete="new-password" />
+            </label>
+          </div>
+        </section>
+
+        <section class="wizard-section">
+          <h2>2. เชื่อมต่อ LINE Messaging API</h2>
+          <p class="hint">คัดลอกค่าจาก <a href="https://developers.line.biz/" target="_blank" rel="noreferrer">LINE Developers Console</a> (เว้นว่างไว้ก่อนแล้วมากรอกทีหลังในหน้า Settings ได้)</p>
+          <div class="stack-sm">
+            <label class="field">
+              <span>Channel Secret</span>
+              <input type="password" id="setup-secret" placeholder="จากแท็บ Basic settings" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Channel Access Token (long-lived)</span>
+              <textarea id="setup-token" rows="2" placeholder="จากแท็บ Messaging API (กด Issue)"></textarea>
+            </label>
+            <div class="row-actions">
+              <button type="button" id="setup-test-btn" class="btn btn-secondary">ทดสอบการเชื่อมต่อ LINE</button>
+              <span id="setup-test-result" class="inline-status"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="wizard-section">
+          <h2>3. โฟลเดอร์เก็บรูปภาพ &amp; Webhook</h2>
+          <label class="field">
+            <span>โฟลเดอร์ปลายทาง (นำไปเลือกใน Google Photos Web &ldquo;Back up folders&rdquo;)</span>
+            <input type="text" id="setup-savedir" value="D:\LinePhotos" required />
+          </label>
+          <div class="checkbox-row">
+            <label class="checkbox">
+              <input type="checkbox" id="setup-organize" checked />
+              <span>แยกโฟลเดอร์ย่อยตามเดือน (YYYY-MM)</span>
+            </label>
+            <label class="checkbox">
+              <input type="checkbox" id="setup-videos" />
+              <span>ดาวน์โหลดวิดีโอด้วย</span>
+            </label>
+          </div>
+          <label class="field">
+            <span>Webhook URL สาธารณะ (ตัวเลือกเสริม สำหรับแสดงไว้คัดลอก)</span>
+            <input type="text" id="setup-webhook-url" placeholder="https://server-name.your-tailnet.ts.net/webhook" />
+          </label>
+        </section>
+
+        <div class="code-box">
+          <div class="code-box-title">คำสั่งเปิด Tailscale Funnel บนเครื่อง Server (รันใน PowerShell Admin ครั้งเดียว)</div>
+          <div class="copy-line">
+            <code id="setup-funnel-cmd">tailscale funnel --bg 3000</code>
+            <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="setup-funnel-cmd">คัดลอก</button>
+          </div>
+        </div>
+
+        <button type="submit" id="setup-submit-btn" class="btn btn-primary btn-lg">บันทึกและเริ่มใช้งาน Dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="view-login" class="center-screen hidden">
+    <div class="card compact">
+      <div class="brand-header center">
+        <div class="brand-logo">LP</div>
+        <div>
+          <h1>LINE Photo Bot</h1>
+          <p class="muted">เข้าสู่ระบบผู้ดูแล (Admin Dashboard)</p>
+        </div>
+      </div>
+      <form id="login-form" class="stack-sm">
+        <label class="field">
+          <span>รหัสผ่านผู้ดูแล</span>
+          <input type="password" id="login-password" required autocomplete="current-password" />
+        </label>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="view-app" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-logo sm">LP</div>
+        <div>
+          <div class="topbar-title">LINE Photo Bot</div>
+          <div id="topbar-subtitle" class="topbar-sub">พร้อมทำงาน</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="เมนูหลัก">
+        <button type="button" class="nav-tab active" data-tab="overview">ภาพรวม</button>
+        <button type="button" class="nav-tab" data-tab="history">รูปภาพ &amp; ประวัติ</button>
+        <button type="button" class="nav-tab" data-tab="groups">กลุ่มแชท</button>
+        <button type="button" class="nav-tab" data-tab="settings">ตั้งค่า</button>
+        <button type="button" class="nav-tab" data-tab="logs">Log ระบบ</button>
+      </nav>
+      <div class="topbar-actions">
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Tab: Overview -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>ภาพรวมระบบ</h2>
+            <p class="muted">ติดตามสถานะการดึงรูปจากกลุ่ม LINE และตรวจสอบความสมบูรณ์ของไฟล์</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="btn-check-now" class="btn btn-primary">ตรวจสอบระบบตอนนี้</button>
+            <button type="button" id="btn-retry-all" class="btn btn-secondary">ดึงรูปที่พลาดซ้ำ</button>
+            <button type="button" id="btn-sync-groups-top" class="btn btn-secondary">อัปเดตชื่อกลุ่ม</button>
+          </div>
+        </div>
+
+        <div id="overview-alert" class="banner banner-warn hidden"></div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">สถานะบอท</div>
+            <div id="stat-bot-status" class="stat-value">-</div>
+            <div id="stat-uptime" class="stat-meta">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">รูปที่บันทึกวันนี้</div>
+            <div id="stat-today" class="stat-value">0</div>
+            <div id="stat-total" class="stat-meta">ทั้งหมด 0 รูป</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">โหลดไม่สำเร็จ (Failed)</div>
+            <div id="stat-failed" class="stat-value">0</div>
+            <div id="stat-dup" class="stat-meta">ข้ามไฟล์ซ้ำ 0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Webhook ล่าสุด</div>
+            <div id="stat-last-webhook" class="stat-value sm">-</div>
+            <div id="stat-last-image" class="stat-meta">รูปภาพล่าสุด: -</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">พื้นที่ว่างฮาร์ดดิสก์</div>
+            <div id="stat-disk-free" class="stat-value">-</div>
+            <div id="stat-disk-meta" class="stat-meta">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">กลุ่มแชทที่รู้จัก</div>
+            <div id="stat-groups" class="stat-value">0</div>
+            <div id="stat-queue" class="stat-meta">คิวค้าง 0</div>
+          </div>
+        </div>
+
+        <!-- Check Report Panel -->
+        <div id="check-report-panel" class="card hidden">
+          <div class="card-head">
+            <h3>ผลการตรวจสอบระบบล่าสุด</h3>
+            <span id="check-report-badge" class="badge">-</span>
+          </div>
+          <div id="check-report-body" class="stack-sm"></div>
+        </div>
+
+        <!-- Recent Photos -->
+        <div class="card">
+          <div class="card-head">
+            <h3>รูปล่าสุดที่บันทึกเข้ามา</h3>
+            <button type="button" class="btn btn-sm btn-ghost" data-goto-tab="history">ดูทั้งหมด →</button>
+          </div>
+          <div id="recent-gallery" class="gallery-grid"></div>
+        </div>
+      </section>
+
+      <!-- Tab: History & Gallery -->
+      <section id="tab-history" class="tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h2>รูปภาพ &amp; ประวัติย้อนหลัง</h2>
+            <p class="muted">ตรวจสอบว่ามีรูปไหนถูกดึงมาจากกลุ่มใด สถานะปัจจุบันเป็นอย่างไร</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="view-mode-grid" class="btn btn-sm btn-primary">แกลเลอรี</button>
+            <button type="button" id="view-mode-table" class="btn btn-sm btn-secondary">ตาราง</button>
+          </div>
+        </div>
+
+        <div class="card filters-bar">
+          <select id="filter-group" aria-label="กรองตามกลุ่ม">
+            <option value="">ทุกกลุ่มแชท</option>
+          </select>
+          <select id="filter-status" aria-label="กรองตามสถานะ">
+            <option value="">ทุกสถานะ</option>
+            <option value="saved">บันทึกแล้ว (saved)</option>
+            <option value="failed">ไม่สำเร็จ (failed)</option>
+            <option value="ignored">ข้าม (ignored)</option>
+          </select>
+          <input type="date" id="filter-from" aria-label="ตั้งแต่วันที่" />
+          <input type="date" id="filter-to" aria-label="ถึงวันที่" />
+          <input type="search" id="filter-q" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
+          <button type="button" id="filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+          <button type="button" id="filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span id="history-summary" class="muted">พบ 0 รายการ</span>
+            <div class="row-actions">
+              <button type="button" id="page-prev" class="btn btn-sm btn-secondary">← ก่อนหน้า</button>
+              <button type="button" id="page-next" class="btn btn-sm btn-secondary">ถัดไป →</button>
+            </div>
+          </div>
+
+          <div id="history-grid" class="gallery-grid"></div>
+          <div id="history-table-wrap" class="table-wrap hidden">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รูป</th>
+                  <th>เวลา</th>
+                  <th>กลุ่ม</th>
+                  <th>ผู้ส่ง</th>
+                  <th>ไฟล์</th>
+                  <th>ขนาด</th>
+                  <th>สถานะ</th>
+                  <th>การทำงาน</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Groups -->
+      <section id="tab-groups" class="tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h2>กลุ่มแชท LINE</h2>
+            <p class="muted">ดึงชื่อกลุ่มจริงจาก LINE และเปิด/ปิดการรับรูปภาพแยกตามกลุ่มได้ทันที</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="btn-allow-all-groups" class="btn btn-secondary">รับรูปทุกกลุ่ม</button>
+            <button type="button" id="btn-sync-groups" class="btn btn-primary">อัปเดตชื่อกลุ่มจาก LINE</button>
+          </div>
+        </div>
+
+        <div id="groups-mode-banner" class="banner banner-info"></div>
+        <div id="groups-list" class="groups-grid"></div>
+      </section>
+
+      <!-- Tab: Settings -->
+      <section id="tab-settings" class="tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h2>ตั้งค่า Bot</h2>
+            <p class="muted">แก้ไขค่าและบันทึกแล้วมีผลทันที โดยไม่ต้องรีสตาร์ต Service</p>
+          </div>
+        </div>
+
+        <div class="settings-layout">
+          <form id="settings-form" class="card stack-md">
+            <h3>LINE Messaging API &amp; พื้นที่จัดเก็บ</h3>
+
+            <label class="field">
+              <span>Channel Secret <span id="hint-secret" class="badge badge-muted"></span></span>
+              <input type="password" id="cfg-secret" placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยน" autocomplete="off" />
+            </label>
+
+            <label class="field">
+              <span>Channel Access Token <span id="hint-token" class="badge badge-muted"></span></span>
+              <textarea id="cfg-token" rows="2" placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยน"></textarea>
+            </label>
+
+            <div class="row-actions">
+              <button type="button" id="cfg-test-line" class="btn btn-secondary">ทดสอบการเชื่อมต่อ LINE</button>
+              <span id="cfg-test-result" class="inline-status"></span>
+            </div>
+
+            <hr class="divider" />
+
+            <label class="field">
+              <span>โฟลเดอร์ปลายทาง (SAVE_DIR)</span>
+              <input type="text" id="cfg-savedir" required />
+            </label>
+
+            <div class="checkbox-row">
+              <label class="checkbox">
+                <input type="checkbox" id="cfg-organize" />
+                <span>แยกโฟลเดอร์ย่อยตามเดือน (YYYY-MM)</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="cfg-videos" />
+                <span>ดาวน์โหลดวิดีโอด้วย</span>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Public Webhook URL (สำหรับแสดงไว้คัดลอกไปวางใน LINE)</span>
+              <input type="text" id="cfg-webhook-url" placeholder="https://server-name.your-tailnet.ts.net/webhook" />
+            </label>
+
+            <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+          </form>
+
+          <div class="stack-md">
+            <div class="card stack-sm">
+              <h3>คำสั่ง Tailscale (คัดลอกใช้งาน)</h3>
+              <p class="muted">แยกพอร์ต Webhook (สาธารณะ) กับ Admin Dashboard (เฉพาะใน Tailnet) เพื่อความปลอดภัย</p>
+              <div class="code-box">
+                <div class="code-box-title">1. เปิด Funnel เฉพาะ Webhook</div>
+                <div class="copy-line">
+                  <code id="cmd-funnel">tailscale funnel --bg 3000</code>
+                  <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="cmd-funnel">คัดลอก</button>
+                </div>
+              </div>
+              <div class="code-box">
+                <div class="code-box-title">2. เปิด Serve สำหรับหน้า Admin (เฉพาะวง Tailscale)</div>
+                <div class="copy-line">
+                  <code id="cmd-serve">tailscale serve --bg --https=8443 3001</code>
+                  <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="cmd-serve">คัดลอก</button>
+                </div>
+              </div>
+              <div id="cfg-webhook-preview" class="hint hidden"></div>
+            </div>
+
+            <form id="password-form" class="card stack-sm">
+              <h3>เปลี่ยนรหัสผ่านผู้ดูแล</h3>
+              <label class="field">
+                <span>รหัสผ่านปัจจุบัน</span>
+                <input type="password" id="pw-current" required autocomplete="current-password" />
+              </label>
+              <label class="field">
+                <span>รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</span>
+                <input type="password" id="pw-new" required minlength="6" autocomplete="new-password" />
+              </label>
+              <button type="submit" class="btn btn-secondary">เปลี่ยนรหัสผ่าน</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Logs -->
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h2>Log ระบบล่าสุด</h2>
+            <p class="muted">อ่านจากไฟล์ <code>logs\bot.log</code> ล่าสุด 150 บรรทัด</p>
+          </div>
+          <div class="row-actions">
+            <label class="checkbox">
+              <input type="checkbox" id="logs-auto" />
+              <span>รีเฟรชอัตโนมัติ (5 วินาที)</span>
+            </label>
+            <button type="button" id="logs-refresh" class="btn btn-secondary btn-sm">รีเฟรช</button>
+          </div>
+        </div>
+        <div class="card">
+          <pre id="logs-view" class="log-pre">กำลังโหลด...</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Image Detail Modal -->
+  <div id="media-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <h3 id="modal-title">รายละเอียดรูปภาพ</h3>
+        <button type="button" id="modal-close" class="btn btn-ghost btn-sm">ปิด ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-preview" class="modal-preview"></div>
+        <dl id="modal-meta" class="meta-list"></dl>
+        <div id="modal-actions" class="row-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

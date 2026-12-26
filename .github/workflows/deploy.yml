@@ -32,8 +32,14 @@ jobs:
           $node = Get-Command node -ErrorAction Stop
           Write-Host "Using Node.js: $($node.Source) ($(node -v))"
           node --check server.js
-          if ($LASTEXITCODE -ne 0) {
-            throw "Syntax check failed for server.js"
+          if ($LASTEXITCODE -ne 0) { throw "Syntax check failed for server.js" }
+          Get-ChildItem -Path "lib" -Filter "*.js" | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed for $($_.Name)" }
+          }
+          if (Test-Path "public\app.js") {
+            node --check "public\app.js"
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed for public\app.js" }
           }
 
       - name: Sync code to server folder
@@ -49,7 +55,7 @@ jobs:
 
           # Mirror application files without touching runtime secrets, logs, or downloaded photos
           & robocopy $source $dest /MIR /R:3 /W:2 /NFL /NDL /NP `
-            /XD ".git" ".github" "logs" "photos" ".incoming" "node_modules" `
+            /XD ".git" ".github" "data" "logs" "photos" ".incoming" "node_modules" `
             /XF ".env" "*.part"
 
           # Robocopy exit codes 0-7 indicate success; >= 8 indicate failure
@@ -65,12 +71,7 @@ jobs:
           $dest = $env:APP_DIR
           $serviceName = $env:SERVICE_NAME
           $envFile = Join-Path $dest '.env'
-
-          if (-not (Test-Path $envFile)) {
-            Write-Warning "'.env' not found at '$envFile'. Files were synced, but service restart was skipped."
-            Write-Warning "Create '$envFile' from '.env.example' and run install-service.bat on the server."
-            exit 0
-          }
+          $configFile = Join-Path $dest 'data\config.json'
 
           $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
           if (-not $svc) {
@@ -103,15 +104,17 @@ jobs:
             Restart-Service -Name $serviceName -Force -ErrorAction Stop
           }
 
-          # Read HOST and PORT from .env for health verification
+          # Read HOST and PORT from .env (if present) for health verification
           $port = '3000'
           $hostAddr = '127.0.0.1'
-          foreach ($rawLine in Get-Content $envFile -Encoding UTF8) {
-            $line = $rawLine.Trim()
-            if ($line -match '^PORT\s*=\s*"?(\d+)"?\s*$') {
-              $port = $Matches[1]
-            } elseif ($line -match '^HOST\s*=\s*"?([^"\s]+)"?\s*$') {
-              $hostAddr = $Matches[1]
+          if (Test-Path $envFile) {
+            foreach ($rawLine in Get-Content $envFile -Encoding UTF8) {
+              $line = $rawLine.Trim()
+              if ($line -match '^PORT\s*=\s*"?(\d+)"?\s*$') {
+                $port = $Matches[1]
+              } elseif ($line -match '^HOST\s*=\s*"?([^"\s]+)"?\s*$') {
+                $hostAddr = $Matches[1]
+              }
             }
           }
           if ($hostAddr -eq '0.0.0.0' -or $hostAddr -eq '::') {

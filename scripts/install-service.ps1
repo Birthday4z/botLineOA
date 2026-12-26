@@ -23,8 +23,7 @@ if (-not (Test-Path $serverJs)) {
 }
 
 if (-not (Test-Path $envFile)) {
-  Write-Error "Cannot find .env at $envFile. Copy .env.example to .env and fill in LINE credentials first."
-  exit 1
+  Write-Host 'Note: .env not found (optional). You can configure the bot directly via the Web Setup Wizard on http://127.0.0.1:3001'
 }
 
 # Locate Node.js

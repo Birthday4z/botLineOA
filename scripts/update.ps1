@@ -47,6 +47,11 @@ if (Test-Path $appJs) {
   node --check $appJs
   if ($LASTEXITCODE -ne 0) { throw 'Syntax check failed for public\app.js' }
 }
+$galleryJs = Join-Path $appDir 'public\gallery.js'
+if (Test-Path $galleryJs) {
+  node --check $galleryJs
+  if ($LASTEXITCODE -ne 0) { throw 'Syntax check failed for public\gallery.js' }
+}
 Write-Host 'Syntax OK.'
 
 Write-Host "3/4 Restarting Windows Service '$ServiceName'..."

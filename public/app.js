@@ -576,7 +576,9 @@
       $('cfg-savedir').value = s.saveDir || '';
       $('cfg-organize').checked = Boolean(s.organizeByMonth);
       $('cfg-videos').checked = Boolean(s.saveVideos);
+      $('cfg-public-gallery').checked = s.publicGalleryEnabled !== false;
       $('cfg-webhook-url').value = s.publicWebhookUrl || '';
+      $('cmd-gallery-url').textContent = `${window.location.origin}/gallery`;
 
       const preview = $('cfg-webhook-preview');
       if (s.publicWebhookUrl) {
@@ -829,6 +831,7 @@
             saveDir: $('cfg-savedir').value.trim(),
             organizeByMonth: $('cfg-organize').checked,
             saveVideos: $('cfg-videos').checked,
+            publicGalleryEnabled: $('cfg-public-gallery').checked,
             publicWebhookUrl: $('cfg-webhook-url').value.trim(),
           },
         });

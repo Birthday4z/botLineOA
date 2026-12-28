@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ตรวจสอบรูปภาพ &amp; ประวัติการสำรองข้อมูล — LINE Photo Bot</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div id="disabled-view" class="center-screen hidden">
+    <div class="card compact">
+      <div class="brand-header center">
+        <div class="brand-logo">LP</div>
+        <div>
+          <h1>ปิดใช้งานชั่วคราว</h1>
+          <p class="muted">ผู้ดูแลระบบปิดการเข้าชมหน้านี้ไว้ชั่วคราว</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="gallery-app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-logo sm">LP</div>
+        <div>
+          <div class="topbar-title">รูปภาพ &amp; ประวัติการสำรองข้อมูล</div>
+          <div id="pub-bot-name" class="topbar-sub">โหมดดูอย่างเดียว (Read-only)</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="pub-refresh-btn" class="btn btn-secondary btn-sm">รีเฟรชข้อมูล</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">สำรองสำเร็จวันนี้</div>
+            <div id="pub-today" class="stat-value">0</div>
+            <div id="pub-total" class="stat-meta">ทั้งหมด 0 รูป</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">ไม่สำเร็จ (Failed)</div>
+            <div id="pub-failed" class="stat-value">0</div>
+            <div id="pub-ignored" class="stat-meta">ถูกข้าม 0 รายการ</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">รูปภาพล่าสุดที่ระบบได้รับ</div>
+            <div id="pub-last-image" class="stat-value sm">-</div>
+            <div id="pub-last-image-time" class="stat-meta">-</div>
+          </div>
+        </div>
+
+        <div class="card filters-bar">
+          <select id="pub-filter-group" aria-label="กรองตามกลุ่ม">
+            <option value="">ทุกกลุ่มแชท</option>
+          </select>
+          <select id="pub-filter-status" aria-label="กรองตามสถานะ">
+            <option value="">ทุกสถานะ</option>
+            <option value="saved">สำรองสำเร็จ</option>
+            <option value="failed">ไม่สำเร็จ</option>
+            <option value="ignored">ถูกข้าม</option>
+          </select>
+          <input type="date" id="pub-filter-from" aria-label="ตั้งแต่วันที่" />
+          <input type="date" id="pub-filter-to" aria-label="ถึงวันที่" />
+          <input type="search" id="pub-filter-q" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
+          <button type="button" id="pub-filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+          <button type="button" id="pub-filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span id="pub-summary" class="muted">พบ 0 รายการ</span>
+            <div class="row-actions">
+              <button type="button" id="pub-mode-grid" class="btn btn-sm btn-primary">แกลเลอรี</button>
+              <button type="button" id="pub-mode-table" class="btn btn-sm btn-secondary">ตาราง</button>
+              <button type="button" id="pub-prev" class="btn btn-sm btn-secondary">← ก่อนหน้า</button>
+              <button type="button" id="pub-next" class="btn btn-sm btn-secondary">ถัดไป →</button>
+            </div>
+          </div>
+
+          <div id="pub-grid" class="gallery-grid"></div>
+          <div id="pub-table-wrap" class="table-wrap hidden">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รูป</th>
+                  <th>เวลา</th>
+                  <th>กลุ่ม</th>
+                  <th>ผู้ส่ง</th>
+                  <th>ไฟล์</th>
+                  <th>ขนาด</th>
+                  <th>สถานะการสำรอง</th>
+                  <th>ดู</th>
+                </tr>
+              </thead>
+              <tbody id="pub-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Image Detail Modal -->
+  <div id="pub-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pub-modal-title">
+    <div class="modal-backdrop" id="pub-modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <h3 id="pub-modal-title">รายละเอียดรูปภาพ</h3>
+        <button type="button" id="pub-modal-close" class="btn btn-ghost btn-sm">ปิด ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pub-modal-preview" class="modal-preview"></div>
+        <dl id="pub-modal-meta" class="meta-list"></dl>
+        <div id="pub-modal-actions" class="row-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/gallery.js"></script>
+</body>
+</html>

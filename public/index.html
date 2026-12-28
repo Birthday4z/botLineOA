@@ -330,6 +330,10 @@
                 <input type="checkbox" id="cfg-videos" />
                 <span>ดาวน์โหลดวิดีโอด้วย</span>
               </label>
+              <label class="checkbox">
+                <input type="checkbox" id="cfg-public-gallery" />
+                <span>เปิดหน้าดูรูปสาธารณะแบบไม่ต้องล็อกอิน (<code>/gallery</code>)</span>
+              </label>
             </div>
 
             <label class="field">
@@ -356,6 +360,13 @@
                 <div class="copy-line">
                   <code id="cmd-serve">tailscale serve --bg --https=8443 3001</code>
                   <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="cmd-serve">คัดลอก</button>
+                </div>
+              </div>
+              <div class="code-box">
+                <div class="code-box-title">3. ลิงก์หน้าตรวจสอบรูปภาพแบบไม่ต้องล็อกอิน (ผ่าน Tailscale)</div>
+                <div class="copy-line">
+                  <code id="cmd-gallery-url">/gallery</code>
+                  <a href="/gallery" target="_blank" rel="noreferrer" class="btn btn-sm btn-ghost">เปิดดู</a>
                 </div>
               </div>
               <div id="cfg-webhook-preview" class="hint hidden"></div>

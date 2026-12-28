@@ -68,19 +68,22 @@
 
 ---
 
-## Auto-Deploy ด้วย GitHub Private Repo + Self-hosted Runner + NSSM
+## การอัปเดตโค้ดผ่าน GitHub (กดอัปเดตเองด้วย `update.bat`)
 
-ไฟล์ Workflow อยู่ที่ `.github/workflows/deploy.yml` เมื่อ `git push` ขึ้น branch `main` เครื่อง Windows Server จะ:
-1. ตรวจ syntax ทุกไฟล์ (`.js`)
-2. ซิงก์โค้ดไปที่ `C:\apps\botLineOA` ด้วย `robocopy` (**ยกเว้น `.env`, `data/`, `logs/`, `photos/`, `.incoming/`**)
-3. รีสตาร์ต Windows Service `LinePhotoBot` และตรวจสอบ `/health` อัตโนมัติ
+ระบบเก็บโค้ดบน GitHub (Private Repo) และยกเลิก Self-hosted Runner แล้ว เมื่อต้องการอัปเดตเวอร์ชันใหม่:
 
-**ตั้งค่าครั้งแรก:**
-1. Push โค้ดขึ้น Private Repository บน GitHub
-2. บน Windows Server: GitHub Repo → **Settings → Actions → Runners → New self-hosted runner → Windows** → ทำตามคำสั่งติดตั้งและตอบ **`Y`** ตอนถาม `Enter run as service?`
-3. กด **Actions → Deploy to Windows Server → Run workflow** เพื่อส่งไฟล์ชุดแรกไปที่ `C:\apps\botLineOA`
-4. คลิกขวา `C:\apps\botLineOA\install-service.bat` → **Run as administrator** แล้วเปิด `http://127.0.0.1:3001` เพื่อตั้งค่าผ่าน Setup Wizard
-5. *(ตัวเลือกเสริม)* เปลี่ยนค่าปลายทางได้ผ่าน GitHub Repository Variables: `APP_DIR`, `SERVICE_NAME`, `NSSM_PATH`
+1. **บนเครื่องพัฒนา:** ส่งโค้ดขึ้น GitHub ตามปกติ
+   ```powershell
+   git add .
+   git commit -m "อธิบายสิ่งที่แก้"
+   git push
+   ```
+2. **บนเครื่อง Windows Server:**
+   - *(ครั้งแรกเท่านั้น)* Clone โปรเจกต์จาก GitHub ลงเครื่อง (เช่น `git clone https://github.com/<USERNAME>/<REPO>.git C:\apps\botLineOA`) และหากมีโฟลเดอร์ `data/` หรือไฟล์ `.env` เดิมอยู่แล้ว ให้นำมาวางไว้ในโฟลเดอร์เดียวกัน
+   - เมื่อต้องการอัปเดต คลิกขวา **`update.bat`** → **Run as administrator**
+   - สคริปต์จะรัน `git pull --ff-only` → ตรวจ syntax ทุกไฟล์ → รีสตาร์ต Windows Service `LinePhotoBot` → เช็ก `/health` ให้อัตโนมัติ (**ไม่ทับ `.env`, `data/`, `logs/`, `photos/`**)
+
+*(หากเคยลง GitHub Actions Runner ไว้บน Server สามารถถอดออกได้ด้วย `.\svc.cmd stop` → `.\svc.cmd uninstall` → `.\config.cmd remove --token <TOKEN>` ในโฟลเดอร์ Runner)*
 
 ---
 

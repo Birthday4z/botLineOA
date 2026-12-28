@@ -5,7 +5,7 @@
 **สถาปัตยกรรมแยกพอร์ตเพื่อความปลอดภัย:**
 - **พอร์ต `3000`** (`POST /webhook`, `GET /health`) — เปิดออกสาธารณะผ่าน **Tailscale Funnel** เพื่อให้ LINE ยิง Webhook เข้ามา
 - **พอร์ต `3001`** (Setup Wizard + Admin Dashboard) — เปิดใช้เฉพาะ `127.0.0.1` หรือผ่าน **Tailscale Serve** (เฉพาะอุปกรณ์ในวง Tailscale เท่านั้น + ล็อกด้วยรหัสผ่าน Admin)
-  - **`/gallery`** — หน้า **รูปภาพ & ประวัติย้อนหลังแบบดูอย่างเดียว (Read-only)** ไม่ต้องล็อกอิน เปิด/ปิดได้จากหน้าตั้งค่า Admin (เข้าผ่าน `https://<ชื่อเครื่อง>.<tailnet>.ts.net:8443/gallery`)
+- **พอร์ต `3002`** (**Public Read-only Gallery**) — เปิดออกอินเทอร์เน็ตสาธารณะอย่างปลอดภัยผ่าน `tailscale funnel --bg --https=10000 3002` เพื่อให้คุณครูที่ไม่มีแอป Tailscale เข้าดูสถานะรูปภาพได้ (**ไม่มีหน้า Admin / Login / API ตั้งค่าใดๆ บนพอร์ตนี้** และเปิด/ปิดได้จากหน้าตั้งค่า Admin)
 
 > เขียนด้วย Node.js ล้วน (ไม่ต้อง `npm install` รองรับ Node.js 20+)
 
@@ -55,6 +55,9 @@
 
    # 2. เปิด Serve เฉพาะในวง Tailscale สำหรับ Admin Dashboard (พอร์ต 3001 → https://<machine>.<tailnet>.ts.net:8443)
    tailscale serve --bg --https=8443 3001
+
+   # 3. เปิด Funnel สาธารณะเฉพาะหน้าดูรูปภาพ Read-only สำหรับครูที่ไม่มี Tailscale (พอร์ต 3002 → https://<machine>.<tailnet>.ts.net:10000)
+   tailscale funnel --bg --https=10000 3002
 
    # ตรวจสอบ URL
    tailscale funnel status

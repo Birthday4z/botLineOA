@@ -8,6 +8,7 @@ const { createStore } = require('./lib/store');
 const { verifyLineSignature } = require('./lib/lineApi');
 const { createBotCore } = require('./lib/botCore');
 const { createAdminServer } = require('./lib/adminServer');
+const { createPublicGalleryServer } = require('./lib/publicGallery');
 
 loadEnvFile(path.join(__dirname, '.env'));
 
@@ -22,6 +23,9 @@ const SERVER_CONFIG = {
   adminHost: (process.env.ADMIN_HOST || '127.0.0.1').trim(),
   adminPort: Number.parseInt(process.env.ADMIN_PORT || '3001', 10),
   enableAdmin: parseBool(process.env.ENABLE_ADMIN, true),
+  publicHost: (process.env.PUBLIC_HOST || '127.0.0.1').trim(),
+  publicPort: Number.parseInt(process.env.PUBLIC_PORT || '3002', 10),
+  enablePublicPort: parseBool(process.env.ENABLE_PUBLIC_PORT, true),
   maxWebhookBodyBytes: Number.parseInt(process.env.MAX_WEBHOOK_BODY_BYTES || '5242880', 10),
   logToFile: parseBool(process.env.LOG_TO_FILE, true),
 };
@@ -149,6 +153,15 @@ function main() {
       })
     : null;
 
+  const publicServer = SERVER_CONFIG.enablePublicPort
+    ? createPublicGalleryServer({
+        publicDir: PUBLIC_DIR,
+        store,
+        botCore,
+        logger,
+      })
+    : null;
+
   webhookServer.listen(SERVER_CONFIG.port, SERVER_CONFIG.host, () => {
     logger.log(
       'INFO',
@@ -172,11 +185,21 @@ function main() {
     });
   }
 
+  if (publicServer) {
+    publicServer.listen(SERVER_CONFIG.publicPort, SERVER_CONFIG.publicHost, () => {
+      logger.log(
+        'INFO',
+        `Public Gallery started on http://${SERVER_CONFIG.publicHost}:${SERVER_CONFIG.publicPort}`
+      );
+    });
+  }
+
   function shutdown(signal) {
     logger.log('INFO', `Shutting down (${signal})...`);
     store.flushAll();
     webhookServer.close();
     if (adminServer) adminServer.close();
+    if (publicServer) publicServer.close();
     setTimeout(() => process.exit(0), 500).unref();
   }
 

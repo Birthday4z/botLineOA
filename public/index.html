@@ -363,7 +363,14 @@
                 </div>
               </div>
               <div class="code-box">
-                <div class="code-box-title">3. ลิงก์หน้าตรวจสอบรูปภาพแบบไม่ต้องล็อกอิน (ผ่าน Tailscale)</div>
+                <div class="code-box-title">3. เปิด Funnel สาธารณะเฉพาะหน้าดูรูปภาพ (สำหรับครูที่ไม่มีแอป Tailscale)</div>
+                <div class="copy-line">
+                  <code id="cmd-public-funnel">tailscale funnel --bg --https=10000 3002</code>
+                  <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="cmd-public-funnel">คัดลอก</button>
+                </div>
+              </div>
+              <div class="code-box">
+                <div class="code-box-title">4. ตัวอย่างดูหน้าตรวจสอบรูปภาพ (ภายใน Tailnet)</div>
                 <div class="copy-line">
                   <code id="cmd-gallery-url">/gallery</code>
                   <a href="/gallery" target="_blank" rel="noreferrer" class="btn btn-sm btn-ghost">เปิดดู</a>

@@ -16,6 +16,28 @@
     lastRedirectUri: '',
   };
 
+  function initTheme(btnId) {
+    const saved = localStorage.getItem('botLineOA_theme');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initial = saved || (prefersDark ? 'dark' : 'light');
+    applyTheme(initial, btnId);
+    const btn = $(btnId);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next, btnId);
+        localStorage.setItem('botLineOA_theme', next);
+      });
+    }
+  }
+
+  function applyTheme(theme, btnId) {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    const btn = $(btnId);
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -156,8 +178,27 @@
     if (tabName === 'logs') loadLogs();
   }
 
+  let pendingImportPayload = null;
+
+  function summarizeImportPayload(payload) {
+    const src = payload && payload.settings && typeof payload.settings === 'object' ? payload.settings : payload;
+    if (!src || typeof src !== 'object') return [];
+    const labels = [];
+    if (src.channelSecret || src.channelAccessToken) labels.push('LINE Channel Secret / Token');
+    if (src.googleClientId || src.googleClientSecret || src.googleRefreshToken) labels.push('Google Drive OAuth');
+    if (src.googleDriveFolderId) labels.push(`Drive Folder (${src.googleDriveFolderName || src.googleDriveFolderId})`);
+    if (src.saveDir) labels.push(`SAVE_DIR (${src.saveDir})`);
+    if (Array.isArray(src.allowedGroupIds)) labels.push(`กลุ่มที่อนุญาต (${src.allowedGroupIds.length})`);
+    if (src.adminPasswordHash) labels.push('รหัสผ่าน Admin (Hash)');
+    return labels;
+  }
+
   // ---------- Files (Google Drive) ----------
   async function loadAdminDriveFiles(forceRefresh = false) {
+    const loadingTbody = $('af-tbody');
+    if (loadingTbody && !loadingTbody.children.length) {
+      loadingTbody.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Drive...</td></tr>';
+    }
     try {
       const params = new URLSearchParams();
       params.set('limit', String(state.fileLimit));
@@ -348,7 +389,8 @@
         : data.isLineConfigured
           ? 'ตั้งค่า LINE แล้ว'
           : 'รอตั้งค่า LINE';
-      $('topbar-subtitle').textContent = botLabel;
+      const dotClass = data.isLineConfigured ? 'status-dot' : 'status-dot warn';
+      $('topbar-subtitle').innerHTML = `<span class="${dotClass}"></span>${escapeHtml(botLabel)}`;
 
       $('stat-bot-status').textContent = data.isLineConfigured ? 'ออนไลน์' : 'รอตั้งค่า';
       $('stat-uptime').textContent = formatUptime(data.uptimeSeconds);
@@ -1159,6 +1201,12 @@
       state.historyOffset = 0;
       loadHistory();
     });
+    $('filter-q').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        state.historyOffset = 0;
+        loadHistory();
+      }
+    });
     $('filter-reset').addEventListener('click', () => {
       $('filter-group').value = '';
       $('filter-status').value = '';
@@ -1224,6 +1272,66 @@
       }
     });
 
+    // Export / Import Settings
+    $('btn-export-settings').addEventListener('click', () => {
+      const includePw = $('export-include-pw').checked ? '1' : '0';
+      window.location.href = `/api/settings/export?includePassword=${includePw}`;
+      showToast('กำลังดาวน์โหลดไฟล์การตั้งค่า (.json)', 'ok');
+    });
+
+    $('import-settings-file').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const previewEl = $('import-preview');
+      const importBtn = $('btn-import-settings');
+      pendingImportPayload = null;
+      importBtn.disabled = true;
+      if (!file) {
+        previewEl.classList.add('hidden');
+        return;
+      }
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const summary = summarizeImportPayload(parsed);
+        if (summary.length === 0) {
+          throw new Error('ไม่พบค่าการตั้งค่าที่รองรับในไฟล์นี้');
+        }
+        pendingImportPayload = parsed;
+        previewEl.textContent = `พร้อมนำเข้า: ${summary.join(', ')}`;
+        previewEl.classList.remove('hidden');
+        importBtn.disabled = false;
+      } catch (err) {
+        previewEl.textContent = `ไฟล์ไม่ถูกต้อง: ${err.message}`;
+        previewEl.classList.remove('hidden');
+        showToast(`อ่านไฟล์ไม่สำเร็จ: ${err.message}`, 'err');
+      }
+    });
+
+    $('btn-import-settings').addEventListener('click', async () => {
+      if (!pendingImportPayload) return;
+      const okConfirm = window.confirm('ยืนยันนำเข้าการตั้งค่าจากไฟล์นี้? ค่าที่มีอยู่ในไฟล์จะเขียนทับค่าปัจจุบันทันที');
+      if (!okConfirm) return;
+      try {
+        const res = await api('/api/settings/import', {
+          method: 'POST',
+          body: {
+            data: pendingImportPayload,
+            importAdminPassword: $('import-include-pw').checked,
+          },
+        });
+        pendingImportPayload = null;
+        $('import-settings-file').value = '';
+        $('import-preview').classList.add('hidden');
+        $('btn-import-settings').disabled = true;
+        showToast(`นำเข้าการตั้งค่าแล้ว (${res.appliedKeys.length} รายการ) มีผลทันที`, 'ok');
+        await loadSettings();
+        await loadOverview();
+      } catch (err) {
+        showToast(`นำเข้าไม่สำเร็จ: ${err.message}`, 'err');
+      }
+    });
+
+    // Password change
     $('password-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -1265,6 +1373,7 @@
   }
 
   async function boot() {
+    initTheme('theme-toggle');
     bindEvents();
     try {
       const status = await api('/api/status');

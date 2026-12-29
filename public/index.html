@@ -137,6 +137,7 @@
         <button type="button" class="nav-tab" data-tab="logs">Log ระบบ</button>
       </nav>
       <div class="topbar-actions">
+        <button type="button" id="theme-toggle" class="btn btn-secondary btn-icon" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง">🌙</button>
         <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">ออกจากระบบ</button>
       </div>
     </header>
@@ -201,8 +202,10 @@
           </select>
           <input type="date" id="af-from" aria-label="ตั้งแต่วันที่" />
           <input type="date" id="af-to" aria-label="ถึงวันที่" />
-          <button type="button" id="af-apply" class="btn btn-primary btn-sm">ค้นหา</button>
-          <button type="button" id="af-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          <div class="btn-group">
+            <button type="button" id="af-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+            <button type="button" id="af-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          </div>
         </div>
 
         <div class="card">
@@ -327,9 +330,11 @@
           </select>
           <input type="date" id="filter-from" aria-label="ตั้งแต่วันที่" />
           <input type="date" id="filter-to" aria-label="ถึงวันที่" />
-          <input type="search" id="filter-q" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
-          <button type="button" id="filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
-          <button type="button" id="filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          <input type="search" id="filter-q" class="filter-search-wide" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
+          <div class="btn-group">
+            <button type="button" id="filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+            <button type="button" id="filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          </div>
         </div>
 
         <div class="card">
@@ -541,6 +546,37 @@
                 </div>
               </div>
               <div id="cfg-webhook-preview" class="hint hidden"></div>
+            </div>
+
+            <div class="card stack-sm">
+              <h3>สำรอง &amp; ย้ายการตั้งค่า (Export / Import)</h3>
+              <p class="muted">ส่งออกค่าทั้งหมดเป็นไฟล์ <code>.json</code> (รวม LINE Secret/Token, Google OAuth, โฟลเดอร์ และรายชื่อกลุ่มที่อนุญาต) เพื่อย้ายไปเครื่อง Server ใหม่ได้ทันทีโดยไม่ต้องจดค่าใหม่</p>
+              <div class="banner banner-warn">ไฟล์ที่ Export มีข้อมูลความลับ กรุณาเก็บไว้ในที่ปลอดภัยและห้ามส่งขึ้น GitHub สาธารณะ</div>
+
+              <div class="backup-actions-box">
+                <label class="checkbox">
+                  <input type="checkbox" id="export-include-pw" />
+                  <span>รวมรหัสผ่านผู้ดูแล (Admin Password Hash) ในไฟล์ Export ด้วย</span>
+                </label>
+                <div class="row-actions">
+                  <button type="button" id="btn-export-settings" class="btn btn-primary btn-sm">Export การตั้งค่า (.json)</button>
+                </div>
+              </div>
+
+              <div class="backup-actions-box">
+                <label class="field">
+                  <span>เลือกไฟล์ตั้งค่า (.json) เพื่อนำเข้า</span>
+                  <input type="file" id="import-settings-file" accept="application/json,.json" />
+                </label>
+                <label class="checkbox">
+                  <input type="checkbox" id="import-include-pw" />
+                  <span>เขียนทับรหัสผ่านผู้ดูแลจากไฟล์นำเข้า (ถ้ามีในไฟล์)</span>
+                </label>
+                <div id="import-preview" class="hint hidden"></div>
+                <div class="row-actions">
+                  <button type="button" id="btn-import-settings" class="btn btn-secondary btn-sm" disabled>Import การตั้งค่า</button>
+                </div>
+              </div>
             </div>
 
             <form id="password-form" class="card stack-sm">

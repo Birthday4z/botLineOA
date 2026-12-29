@@ -10,6 +10,28 @@
     fileLimit: 50,
   };
 
+  function initTheme(btnId) {
+    const saved = localStorage.getItem('botLineOA_theme');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initial = saved || (prefersDark ? 'dark' : 'light');
+    applyTheme(initial, btnId);
+    const btn = $(btnId);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next, btnId);
+        localStorage.setItem('botLineOA_theme', next);
+      });
+    }
+  }
+
+  function applyTheme(theme, btnId) {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    const btn = $(btnId);
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -137,6 +159,10 @@
 
   // ---------- Tab 1: Files (Google Drive) ----------
   async function loadDriveFiles(forceRefresh = false) {
+    const loadingTbody = $('pf-tbody');
+    if (loadingTbody && !loadingTbody.children.length) {
+      loadingTbody.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Drive...</td></tr>';
+    }
     const params = new URLSearchParams();
     params.set('limit', String(state.fileLimit));
     params.set('offset', String(state.fileOffset));
@@ -532,6 +558,12 @@
       state.offset = 0;
       loadPhotoHistory().catch(handleErr);
     });
+    $('pub-filter-q').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        state.offset = 0;
+        loadPhotoHistory().catch(handleErr);
+      }
+    });
     $('pub-filter-reset').addEventListener('click', () => {
       $('pub-filter-group').value = '';
       $('pub-filter-status').value = '';
@@ -558,6 +590,7 @@
     });
   }
 
+  initTheme('pub-theme-toggle');
   bindEvents();
   // Load bot name quietly and default to Files (Google Drive) tab
   loadPhotoOverview().catch(() => {});

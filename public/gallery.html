@@ -35,6 +35,7 @@
         <button type="button" class="nav-tab" data-pub-tab="photos">รูปภาพ &amp; ประวัติย้อนหลัง</button>
       </nav>
       <div class="topbar-actions">
+        <button type="button" id="pub-theme-toggle" class="btn btn-secondary btn-icon" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง">🌙</button>
         <button type="button" id="pub-refresh-btn" class="btn btn-secondary btn-sm">รีเฟรชข้อมูล</button>
       </div>
     </header>
@@ -98,8 +99,10 @@
           </select>
           <input type="date" id="pf-from" aria-label="ตั้งแต่วันที่" />
           <input type="date" id="pf-to" aria-label="ถึงวันที่" />
-          <button type="button" id="pf-apply" class="btn btn-primary btn-sm">ค้นหา</button>
-          <button type="button" id="pf-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          <div class="btn-group">
+            <button type="button" id="pf-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+            <button type="button" id="pf-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          </div>
         </div>
 
         <div class="card">
@@ -162,9 +165,11 @@
           </select>
           <input type="date" id="pub-filter-from" aria-label="ตั้งแต่วันที่" />
           <input type="date" id="pub-filter-to" aria-label="ถึงวันที่" />
-          <input type="search" id="pub-filter-q" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
-          <button type="button" id="pub-filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
-          <button type="button" id="pub-filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          <input type="search" id="pub-filter-q" class="filter-search-wide" placeholder="ค้นหาชื่อไฟล์ / ผู้ส่ง / กลุ่ม..." />
+          <div class="btn-group">
+            <button type="button" id="pub-filter-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+            <button type="button" id="pub-filter-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+          </div>
         </div>
 
         <div class="card">

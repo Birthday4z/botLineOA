@@ -62,7 +62,7 @@ Write-Host "Installing Windows Service '$ServiceName'..."
 if ($LASTEXITCODE -ne 0) { throw "nssm install failed ($LASTEXITCODE)" }
 
 & $nssmPath set $ServiceName AppDirectory $appDir | Out-Null
-& $nssmPath set $ServiceName Description 'LINE Group Photo Bot (auto-downloads group chat images)' | Out-Null
+& $nssmPath set $ServiceName Description 'botLineOA (auto-backup group chat images and files)' | Out-Null
 & $nssmPath set $ServiceName Start SERVICE_AUTO_START | Out-Null
 & $nssmPath set $ServiceName AppStdout (Join-Path $logDir 'service-out.log') | Out-Null
 & $nssmPath set $ServiceName AppStderr (Join-Path $logDir 'service-err.log') | Out-Null

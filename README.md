@@ -1,4 +1,4 @@
-# LINE Group Photo Bot (Web Setup Wizard + Admin Dashboard + Tailscale)
+# botLineOA (Web Setup Wizard + Admin Dashboard + Tailscale)
 
 บอทรับรูปภาพจากกลุ่มแชท LINE (ไม่ใช่ OpenChat) อัตโนมัติสำหรับวิทยาลัย พร้อม **หน้าเว็บตั้งค่าเริ่มต้น (Setup Wizard)** และ **Admin Dashboard** ในตัว เพื่อให้วิทยาลัยอื่นนำไปติดตั้งและใช้งานต่อได้ง่ายโดยไม่ต้องแก้ไฟล์ `.env` เอง
 

@@ -1,7 +1,7 @@
 {
-  "name": "line-group-photo-bot",
+  "name": "botlineoa",
   "version": "2.0.0",
-  "description": "LINE OA group chat photo downloader with Web Setup Wizard & Admin Dashboard for Windows",
+  "description": "botLineOA — LINE OA group chat image & file backup (Google Drive) with Web Setup Wizard & Admin Dashboard for Windows",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

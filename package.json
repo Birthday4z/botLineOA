@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check lib/env.js && node --check lib/logger.js && node --check lib/store.js && node --check lib/lineApi.js && node --check lib/botCore.js && node --check lib/publicGallery.js && node --check lib/adminServer.js && node --check public/app.js && node --check public/gallery.js"
+    "check": "node --check server.js && node --check lib/env.js && node --check lib/logger.js && node --check lib/store.js && node --check lib/lineApi.js && node --check lib/googleDrive.js && node --check lib/botCore.js && node --check lib/publicGallery.js && node --check lib/adminServer.js && node --check public/app.js && node --check public/gallery.js"
   },
   "engines": {
     "node": ">=20.0.0"

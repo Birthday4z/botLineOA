@@ -136,10 +136,16 @@ function main() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    saveFilesEnabled: parseBool(process.env.SAVE_FILES_ENABLED, true),
+    filesSaveDir: (process.env.FILES_SAVE_DIR || './files').trim(),
+    googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+    googleRefreshToken: (process.env.GOOGLE_REFRESH_TOKEN || '').trim(),
+    googleDriveFolderId: (process.env.GOOGLE_DRIVE_FOLDER_ID || '').trim(),
   };
 
   const store = createStore({ rootDir: ROOT_DIR, dataDir: DATA_DIR, envDefaults, logger });
-  const botCore = createBotCore({ rootDir: ROOT_DIR, store, logger });
+  const botCore = createBotCore({ rootDir: ROOT_DIR, dataDir: DATA_DIR, store, logger });
   const webhookServer = createWebhookServer({ store, botCore, logger });
 
   const adminServer = SERVER_CONFIG.enableAdmin

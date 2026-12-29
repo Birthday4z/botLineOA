@@ -867,3 +867,75 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+/* File filters & extension badges */
+.file-filters-bar {
+  display: grid;
+  grid-template-columns: 1.5fr 1.1fr 1.1fr 0.9fr 0.9fr 0.9fr 0.9fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 14px;
+}
+
+.file-ext-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: #e2e8f0;
+  color: #334155;
+  text-transform: uppercase;
+}
+
+.file-ext-pdf { background: #fee2e2; color: #b91c1c; }
+.file-ext-doc, .file-ext-docx, .file-ext-odt, .file-ext-rtf { background: #dbeafe; color: #1d4ed8; }
+.file-ext-xls, .file-ext-xlsx, .file-ext-csv, .file-ext-ods { background: #dcfce7; color: #15803d; }
+.file-ext-ppt, .file-ext-pptx, .file-ext-odp { background: #ffedd5; color: #c2410c; }
+.file-ext-zip, .file-ext-rar, .file-ext-7z { background: #fef3c7; color: #b45309; }
+
+.file-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 180px;
+}
+
+.file-name-main {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.file-renamed-hint {
+  font-size: 0.76rem;
+  color: var(--warn);
+}
+
+.drive-status-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1100px) {
+  .file-filters-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .file-filters-bar {
+    grid-template-columns: 1fr;
+  }
+}

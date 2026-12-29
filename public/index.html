@@ -129,8 +129,9 @@
         </div>
       </div>
       <nav class="nav-tabs" aria-label="เมนูหลัก">
-        <button type="button" class="nav-tab active" data-tab="overview">ภาพรวม</button>
+        <button type="button" class="nav-tab active" data-tab="files">ไฟล์ (Google Drive)</button>
         <button type="button" class="nav-tab" data-tab="history">รูปภาพ &amp; ประวัติ</button>
+        <button type="button" class="nav-tab" data-tab="overview">ภาพรวม</button>
         <button type="button" class="nav-tab" data-tab="groups">กลุ่มแชท</button>
         <button type="button" class="nav-tab" data-tab="settings">ตั้งค่า</button>
         <button type="button" class="nav-tab" data-tab="logs">Log ระบบ</button>
@@ -141,16 +142,108 @@
     </header>
 
     <main class="container">
+      <!-- Tab: Files (DEFAULT FIRST TAB - Google Drive) -->
+      <section id="tab-files" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>ไฟล์จากกลุ่มแชท LINE (Google Drive)</h2>
+            <p class="muted">ค้นหาไฟล์ย้อนหลังจาก Google Drive โดยตรง จัดการชื่อไฟล์ซ้ำอัตโนมัติ (เช่น <code>report (1).pdf</code>)</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="af-retry-all" class="btn btn-secondary btn-sm">อัปโหลดไฟล์ที่พลาดซ้ำ</button>
+            <button type="button" id="af-refresh-drive" class="btn btn-primary btn-sm">รีเฟรชจาก Drive</button>
+          </div>
+        </div>
+
+        <div id="af-banner" class="banner banner-warn hidden"></div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">ไฟล์ทั้งหมดใน Google Drive</div>
+            <div id="af-total-saved" class="stat-value">0</div>
+            <div id="af-today-saved" class="stat-meta">อัปโหลดวันนี้ 0 ไฟล์</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">อัปโหลดไม่สำเร็จ (Failed)</div>
+            <div id="af-total-failed" class="stat-value">0</div>
+            <div id="af-total-ignored" class="stat-meta">ถูกข้าม 0 รายการ</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">ไฟล์ล่าสุด</div>
+            <div id="af-last-file" class="stat-value sm">-</div>
+            <div id="af-last-file-time" class="stat-meta">-</div>
+          </div>
+        </div>
+
+        <div class="card file-filters-bar">
+          <input type="search" id="af-q" placeholder="ค้นหาชื่อไฟล์..." aria-label="ค้นหาชื่อไฟล์" />
+          <input type="search" id="af-sender" list="af-sender-list" placeholder="ชื่อคนส่ง..." aria-label="ชื่อคนส่ง" />
+          <datalist id="af-sender-list"></datalist>
+          <select id="af-group" aria-label="กลุ่มแชท">
+            <option value="">ทุกกลุ่มแชท</option>
+          </select>
+          <select id="af-ext" aria-label="ประเภทไฟล์">
+            <option value="">ทุกประเภทไฟล์</option>
+            <option value="pdf">PDF</option>
+            <option value="word">Word (.doc/.docx)</option>
+            <option value="excel">Excel (.xls/.xlsx/.csv)</option>
+            <option value="ppt">PowerPoint (.ppt/.pptx)</option>
+            <option value="archive">บีบอัด (.zip/.rar/.7z)</option>
+            <option value="image">รูปภาพ</option>
+            <option value="text">ข้อความ (.txt/.md)</option>
+            <option value="other">อื่นๆ</option>
+          </select>
+          <select id="af-status" aria-label="สถานะ">
+            <option value="">ทุกสถานะ</option>
+            <option value="saved">สำรองขึ้น Drive แล้ว</option>
+            <option value="failed">ไม่สำเร็จ</option>
+            <option value="ignored">ถูกข้าม</option>
+          </select>
+          <input type="date" id="af-from" aria-label="ตั้งแต่วันที่" />
+          <input type="date" id="af-to" aria-label="ถึงวันที่" />
+          <button type="button" id="af-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+          <button type="button" id="af-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span id="af-summary" class="muted">พบ 0 รายการ</span>
+            <div class="row-actions">
+              <button type="button" id="af-prev" class="btn btn-sm btn-secondary">← ก่อนหน้า</button>
+              <button type="button" id="af-next" class="btn btn-sm btn-secondary">ถัดไป →</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ประเภท</th>
+                  <th>ชื่อไฟล์</th>
+                  <th>ชื่อคนส่ง</th>
+                  <th>กลุ่มแชท</th>
+                  <th>เวลาส่ง</th>
+                  <th>ขนาด</th>
+                  <th>สถานะ</th>
+                  <th>การทำงาน</th>
+                </tr>
+              </thead>
+              <tbody id="af-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- Tab: Overview -->
-      <section id="tab-overview" class="tab-panel">
+      <section id="tab-overview" class="tab-panel hidden">
         <div class="section-head">
           <div>
             <h2>ภาพรวมระบบ</h2>
-            <p class="muted">ติดตามสถานะการดึงรูปจากกลุ่ม LINE และตรวจสอบความสมบูรณ์ของไฟล์</p>
+            <p class="muted">ติดตามสถานะการดึงรูป/ไฟล์จากกลุ่ม LINE และตรวจสอบความสมบูรณ์ของระบบ</p>
           </div>
           <div class="row-actions">
             <button type="button" id="btn-check-now" class="btn btn-primary">ตรวจสอบระบบตอนนี้</button>
             <button type="button" id="btn-retry-all" class="btn btn-secondary">ดึงรูปที่พลาดซ้ำ</button>
+            <button type="button" id="btn-retry-files-ov" class="btn btn-secondary">อัปโหลดไฟล์ที่พลาดซ้ำ</button>
             <button type="button" id="btn-sync-groups-top" class="btn btn-secondary">อัปเดตชื่อกลุ่ม</button>
           </div>
         </div>
@@ -332,9 +425,22 @@
               </label>
               <label class="checkbox">
                 <input type="checkbox" id="cfg-public-gallery" />
-                <span>เปิดหน้าดูรูปสาธารณะแบบไม่ต้องล็อกอิน (<code>/gallery</code>)</span>
+                <span>เปิดหน้าดูไฟล์/รูปสาธารณะแบบไม่ต้องล็อกอิน (พอร์ต 3002 &amp; <code>/gallery</code>)</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="cfg-save-files" />
+                <span>สำรองไฟล์เอกสารจากกลุ่ม LINE ลง Google Drive</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="cfg-keep-local-file" />
+                <span>เก็บสำเนาไฟล์ไว้ในเครื่อง Server ด้วย (ปกติไม่เก็บเพื่อประหยัดพื้นที่)</span>
               </label>
             </div>
+
+            <label class="field">
+              <span>ขนาดไฟล์สูงสุดต่อไฟล์ (MB)</span>
+              <input type="number" id="cfg-max-file-mb" min="1" max="500" value="50" />
+            </label>
 
             <label class="field">
               <span>Public Webhook URL (สำหรับแสดงไว้คัดลอกไปวางใน LINE)</span>
@@ -342,6 +448,64 @@
             </label>
 
             <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+
+            <hr class="divider" />
+
+            <h3>Google Drive (OAuth 2.0 สำหรับสำรองไฟล์)</h3>
+            <div id="gdrive-status-box" class="drive-status-box">
+              <span id="gdrive-status-text">กำลังตรวจสอบสถานะ...</span>
+              <button type="button" id="gdrive-disconnect-btn" class="btn btn-sm btn-danger hidden">ตัดการเชื่อมต่อ</button>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">
+                <span>Google OAuth Client ID</span>
+                <input type="text" id="cfg-g-client-id" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Google OAuth Client Secret <span id="hint-g-secret" class="badge badge-muted"></span></span>
+                <input type="password" id="cfg-g-client-secret" placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยน" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="code-box">
+              <div class="code-box-title">Authorized Redirect URI (นำไปใส่ใน Google Cloud Console → OAuth 2.0 Client)</div>
+              <div class="copy-line">
+                <code id="cfg-g-redirect-uri">http://127.0.0.1:3001/api/google/oauth/callback</code>
+                <button type="button" class="btn btn-sm btn-ghost copy-btn" data-copy-target="cfg-g-redirect-uri">คัดลอก</button>
+              </div>
+            </div>
+
+            <div class="row-actions">
+              <button type="button" id="gdrive-connect-btn" class="btn btn-primary">เชื่อมต่อบัญชี Google Drive</button>
+              <button type="button" id="gdrive-test-btn" class="btn btn-secondary">ทดสอบการเชื่อมต่อ Drive</button>
+              <span id="gdrive-test-result" class="inline-status"></span>
+            </div>
+
+            <div id="gdrive-code-wrap" class="stack-sm hidden">
+              <label class="field">
+                <span>หากเชื่อมต่อจากเครื่องอื่น ให้วาง URL ที่ Google redirect กลับมา (หรือค่า code)</span>
+                <div class="row-actions">
+                  <input type="text" id="gdrive-auth-code" style="flex:1;" placeholder="http://127.0.0.1:3001/api/google/oauth/callback?code=..." />
+                  <button type="button" id="gdrive-exchange-btn" class="btn btn-secondary">ยืนยันรหัส</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">
+                <span>Drive Folder ID (เว้นว่างให้สร้างอัตโนมัติได้)</span>
+                <input type="text" id="cfg-g-folder-id" placeholder="เช่น 1AbCdEf..." />
+              </label>
+              <label class="field">
+                <span>ชื่อโฟลเดอร์ใหม่สำหรับสร้างใน Drive</span>
+                <div class="row-actions">
+                  <input type="text" id="cfg-g-new-folder" value="LINE_Group_Files" style="flex:1;" />
+                  <button type="button" id="gdrive-create-folder-btn" class="btn btn-secondary">สร้างโฟลเดอร์</button>
+                </div>
+              </label>
+            </div>
+            <div id="gdrive-folder-hint" class="hint hidden"></div>
           </form>
 
           <div class="stack-md">

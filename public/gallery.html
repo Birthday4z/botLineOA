@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ตรวจสอบรูปภาพ &amp; ประวัติการสำรองข้อมูล — LINE Photo Bot</title>
+  <title>ไฟล์ &amp; รูปภาพสำรอง — LINE Bot</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
   <div id="disabled-view" class="center-screen hidden">
     <div class="card compact">
       <div class="brand-header center">
-        <div class="brand-logo">LP</div>
+        <div class="brand-logo">LB</div>
         <div>
           <h1>ปิดใช้งานชั่วคราว</h1>
           <p class="muted">ผู้ดูแลระบบปิดการเข้าชมหน้านี้ไว้ชั่วคราว</p>
@@ -24,19 +24,114 @@
   <div id="gallery-app" class="app-shell">
     <header class="topbar">
       <div class="topbar-brand">
-        <div class="brand-logo sm">LP</div>
+        <div class="brand-logo sm">LB</div>
         <div>
-          <div class="topbar-title">รูปภาพ &amp; ประวัติการสำรองข้อมูล</div>
+          <div class="topbar-title">ระบบสำรองไฟล์และรูปภาพ LINE</div>
           <div id="pub-bot-name" class="topbar-sub">โหมดดูอย่างเดียว (Read-only)</div>
         </div>
       </div>
+      <nav class="nav-tabs" aria-label="เมนูหลัก">
+        <button type="button" class="nav-tab active" data-pub-tab="files">ไฟล์ (Google Drive)</button>
+        <button type="button" class="nav-tab" data-pub-tab="photos">รูปภาพ &amp; ประวัติย้อนหลัง</button>
+      </nav>
       <div class="topbar-actions">
         <button type="button" id="pub-refresh-btn" class="btn btn-secondary btn-sm">รีเฟรชข้อมูล</button>
       </div>
     </header>
 
     <main class="container">
-      <div class="tab-panel">
+      <!-- Tab 1 (DEFAULT): Files from Google Drive -->
+      <section id="pub-tab-files" class="tab-panel">
+        <div class="section-head">
+          <div>
+            <h2>ไฟล์จากกลุ่มแชท LINE (Google Drive)</h2>
+            <p class="muted">ค้นหาและดาวน์โหลดไฟล์ย้อนหลังโดยตรงจาก Google Drive (แยกตามชื่อไฟล์, ชื่อผู้ส่ง, กลุ่ม, ประเภทไฟล์ และเวลาส่ง)</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="pf-refresh-drive" class="btn btn-secondary btn-sm">รีเฟรชจาก Drive</button>
+          </div>
+        </div>
+
+        <div id="pf-banner" class="banner banner-warn hidden"></div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">ไฟล์ทั้งหมดใน Google Drive</div>
+            <div id="pf-total-saved" class="stat-value">0</div>
+            <div id="pf-today-saved" class="stat-meta">อัปโหลดวันนี้ 0 ไฟล์</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">อัปโหลดไม่สำเร็จ (Failed)</div>
+            <div id="pf-total-failed" class="stat-value">0</div>
+            <div id="pf-total-ignored" class="stat-meta">ถูกข้าม 0 รายการ</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">ไฟล์ล่าสุด</div>
+            <div id="pf-last-file" class="stat-value sm">-</div>
+            <div id="pf-last-file-time" class="stat-meta">-</div>
+          </div>
+        </div>
+
+        <div class="card file-filters-bar">
+          <input type="search" id="pf-q" placeholder="ค้นหาชื่อไฟล์..." aria-label="ค้นหาชื่อไฟล์" />
+          <input type="search" id="pf-sender" list="pf-sender-list" placeholder="ชื่อคนส่ง..." aria-label="ชื่อคนส่ง" />
+          <datalist id="pf-sender-list"></datalist>
+          <select id="pf-group" aria-label="กลุ่มแชท">
+            <option value="">ทุกกลุ่มแชท</option>
+          </select>
+          <select id="pf-ext" aria-label="ประเภทไฟล์">
+            <option value="">ทุกประเภทไฟล์</option>
+            <option value="pdf">PDF</option>
+            <option value="word">Word (.doc/.docx)</option>
+            <option value="excel">Excel (.xls/.xlsx/.csv)</option>
+            <option value="ppt">PowerPoint (.ppt/.pptx)</option>
+            <option value="archive">บีบอัด (.zip/.rar/.7z)</option>
+            <option value="image">รูปภาพ</option>
+            <option value="text">ข้อความ (.txt/.md)</option>
+            <option value="other">อื่นๆ</option>
+          </select>
+          <select id="pf-status" aria-label="สถานะ">
+            <option value="">ทุกสถานะ</option>
+            <option value="saved">สำรองขึ้น Drive แล้ว</option>
+            <option value="failed">ไม่สำเร็จ</option>
+            <option value="ignored">ถูกข้าม</option>
+          </select>
+          <input type="date" id="pf-from" aria-label="ตั้งแต่วันที่" />
+          <input type="date" id="pf-to" aria-label="ถึงวันที่" />
+          <button type="button" id="pf-apply" class="btn btn-primary btn-sm">ค้นหา</button>
+          <button type="button" id="pf-reset" class="btn btn-ghost btn-sm">ล้าง</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span id="pf-summary" class="muted">พบ 0 รายการ</span>
+            <div class="row-actions">
+              <button type="button" id="pf-prev" class="btn btn-sm btn-secondary">← ก่อนหน้า</button>
+              <button type="button" id="pf-next" class="btn btn-sm btn-secondary">ถัดไป →</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ประเภท</th>
+                  <th>ชื่อไฟล์</th>
+                  <th>ชื่อคนส่ง</th>
+                  <th>กลุ่มแชท</th>
+                  <th>เวลาส่ง</th>
+                  <th>ขนาด</th>
+                  <th>สถานะ</th>
+                  <th>การทำงาน</th>
+                </tr>
+              </thead>
+              <tbody id="pf-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Photos & History -->
+      <section id="pub-tab-photos" class="tab-panel hidden">
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">สำรองสำเร็จวันนี้</div>
@@ -102,16 +197,16 @@
             </table>
           </div>
         </div>
-      </div>
+      </section>
     </main>
   </div>
 
-  <!-- Image Detail Modal -->
+  <!-- Detail Modal (shared for files & photos) -->
   <div id="pub-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pub-modal-title">
     <div class="modal-backdrop" id="pub-modal-backdrop"></div>
     <div class="modal-content">
       <div class="modal-head">
-        <h3 id="pub-modal-title">รายละเอียดรูปภาพ</h3>
+        <h3 id="pub-modal-title">รายละเอียด</h3>
         <button type="button" id="pub-modal-close" class="btn btn-ghost btn-sm">ปิด ✕</button>
       </div>
       <div class="modal-body">

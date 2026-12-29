@@ -2,15 +2,18 @@
 
 (function () {
   const state = {
-    currentTab: 'overview',
+    currentTab: 'files',
     historyMode: 'grid',
     historyOffset: 0,
     historyLimit: 36,
     historyTotal: 0,
+    fileOffset: 0,
+    fileLimit: 50,
     groups: [],
     setupBotInfo: null,
     logsTimer: null,
     webhookPort: 3000,
+    lastRedirectUri: '',
   };
 
   function $(id) {
@@ -117,6 +120,26 @@
     }
   }
 
+  function getFileExt(name) {
+    const s = String(name || '');
+    const dot = s.lastIndexOf('.');
+    if (dot <= 0 || dot === s.length - 1) return 'FILE';
+    return s.slice(dot + 1).toLowerCase().slice(0, 6);
+  }
+
+  function fileExtBadgeHtml(name) {
+    const ext = getFileExt(name);
+    const cls = `file-ext-badge file-ext-${ext.replace(/[^a-z0-9]/g, '')}`;
+    return `<span class="${cls}">${escapeHtml(ext.toUpperCase())}</span>`;
+  }
+
+  function driveFileStatusBadge(status) {
+    if (status === 'saved') return '<span class="badge badge-ok">สำรองขึ้น Drive แล้ว</span>';
+    if (status === 'failed') return '<span class="badge badge-err">ไม่สำเร็จ</span>';
+    if (status === 'ignored') return '<span class="badge badge-muted">ถูกข้าม</span>';
+    return `<span class="badge badge-muted">${escapeHtml(status)}</span>`;
+  }
+
   function switchTab(tabName) {
     state.currentTab = tabName;
     for (const btn of document.querySelectorAll('.nav-tab')) {
@@ -125,11 +148,193 @@
     for (const panel of document.querySelectorAll('.tab-panel')) {
       panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
     }
+    if (tabName === 'files') loadAdminDriveFiles(false);
     if (tabName === 'overview') loadOverview();
     if (tabName === 'history') loadHistory();
     if (tabName === 'groups') loadGroups();
     if (tabName === 'settings') loadSettings();
     if (tabName === 'logs') loadLogs();
+  }
+
+  // ---------- Files (Google Drive) ----------
+  async function loadAdminDriveFiles(forceRefresh = false) {
+    try {
+      const params = new URLSearchParams();
+      params.set('limit', String(state.fileLimit));
+      params.set('offset', String(state.fileOffset));
+      if (forceRefresh) params.set('refresh', '1');
+      if ($('af-q').value.trim()) params.set('q', $('af-q').value.trim());
+      if ($('af-sender').value.trim()) params.set('sender', $('af-sender').value.trim());
+      if ($('af-group').value) params.set('groupId', $('af-group').value);
+      if ($('af-ext').value) params.set('ext', $('af-ext').value);
+      if ($('af-status').value) params.set('status', $('af-status').value);
+      if ($('af-from').value) params.set('dateFrom', $('af-from').value);
+      if ($('af-to').value) params.set('dateTo', $('af-to').value);
+
+      const data = await api(`/api/files?${params.toString()}`);
+
+      const banner = $('af-banner');
+      if (!data.driveConfigured) {
+        banner.textContent = 'ยังไม่ได้เชื่อมต่อ Google Drive — ไปที่แท็บ "ตั้งค่า" → ส่วน Google Drive (OAuth 2.0) เพื่อเชื่อมต่อบัญชี';
+        banner.classList.remove('hidden');
+      } else if (data.driveError) {
+        banner.textContent = `ดึงรายการจาก Google Drive ไม่สำเร็จ: ${data.driveError}`;
+        banner.classList.remove('hidden');
+      } else if (data.summary.totalFailed > 0) {
+        banner.textContent = `มีไฟล์ที่อัปโหลดไม่สำเร็จค้างอยู่ ${data.summary.totalFailed} รายการ — กดปุ่ม "อัปโหลดไฟล์ที่พลาดซ้ำ" เพื่อลองใหม่`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      $('af-total-saved').textContent = data.summary.totalSaved.toLocaleString('th-TH');
+      $('af-today-saved').textContent = `อัปโหลดวันนี้ ${data.summary.todaySaved.toLocaleString('th-TH')} ไฟล์`;
+      $('af-total-failed').textContent = data.summary.totalFailed.toLocaleString('th-TH');
+      $('af-total-ignored').textContent = `ถูกข้าม ${data.summary.totalIgnored.toLocaleString('th-TH')} รายการ`;
+      $('af-last-file').textContent = formatRelative(data.summary.lastFileAt);
+      $('af-last-file-time').textContent = formatDateTime(data.summary.lastFileAt);
+
+      const gSel = $('af-group');
+      const prevG = gSel.value;
+      const gOpts = ['<option value="">ทุกกลุ่มแชท</option>'];
+      for (const g of data.groups || []) {
+        gOpts.push(`<option value="${escapeHtml(g.groupId)}">${escapeHtml(g.groupName || g.groupId)}</option>`);
+      }
+      gSel.innerHTML = gOpts.join('');
+      gSel.value = prevG;
+
+      $('af-sender-list').innerHTML = (data.senders || [])
+        .map((s) => `<option value="${escapeHtml(s)}"></option>`)
+        .join('');
+
+      const start = data.total === 0 ? 0 : data.offset + 1;
+      const end = Math.min(data.offset + data.items.length, data.total);
+      $('af-summary').textContent = `แสดง ${start}-${end} จาก ${data.total} รายการ`;
+      $('af-prev').disabled = data.offset <= 0;
+      $('af-next').disabled = data.offset + data.items.length >= data.total;
+
+      const tbody = $('af-tbody');
+      tbody.innerHTML = '';
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">ไม่พบไฟล์ตามเงื่อนไขที่ค้นหา</td></tr>';
+        return;
+      }
+
+      for (const item of data.items) {
+        const displayName = item.storedFileName || item.originalFileName || '-';
+        const renamedHtml = item.isRenamed
+          ? `<div class="file-renamed-hint">เปลี่ยนชื่อกันซ้ำ (ชื่อเดิม: ${escapeHtml(item.originalFileName)})</div>`
+          : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${fileExtBadgeHtml(displayName)}</td>
+          <td>
+            <div class="file-name-cell">
+              <span class="file-name-main">${escapeHtml(displayName)}</span>
+              ${renamedHtml}
+            </div>
+          </td>
+          <td>${escapeHtml(item.senderName || '-')}</td>
+          <td>${escapeHtml(item.groupName || item.groupId || '-')}</td>
+          <td>${escapeHtml(formatDateTime(item.timestamp))}</td>
+          <td>${item.bytes ? escapeHtml(formatBytes(item.bytes)) : '-'}</td>
+          <td>${driveFileStatusBadge(item.status)}</td>
+          <td class="actions-cell"></td>
+        `;
+
+        const cell = tr.querySelector('.actions-cell');
+        const wrap = document.createElement('div');
+        wrap.className = 'row-actions';
+        if (item.status === 'saved' && item.driveFileId) {
+          const dl = document.createElement('a');
+          dl.className = 'btn btn-sm btn-primary';
+          dl.href = `/api/files/${encodeURIComponent(item.driveFileId)}/download`;
+          dl.textContent = 'ดาวน์โหลด';
+          wrap.appendChild(dl);
+        }
+        if (item.status === 'failed' && item.messageId) {
+          const rBtn = document.createElement('button');
+          rBtn.type = 'button';
+          rBtn.className = 'btn btn-sm btn-primary';
+          rBtn.textContent = 'Retry';
+          rBtn.addEventListener('click', () => retrySingleFile(item.messageId));
+          wrap.appendChild(rBtn);
+        }
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'btn btn-sm btn-secondary';
+        infoBtn.textContent = 'ดู';
+        infoBtn.addEventListener('click', () => openDriveFileModal(item));
+        wrap.appendChild(infoBtn);
+        cell.appendChild(wrap);
+        tbody.appendChild(tr);
+      }
+    } catch (err) {
+      if (err.status === 401) showView('view-login');
+      else showToast(`โหลดรายการไฟล์ไม่สำเร็จ: ${err.message}`, 'err');
+    }
+  }
+
+  function openDriveFileModal(item) {
+    const displayName = item.storedFileName || item.originalFileName || item.messageId;
+    $('modal-title').textContent = displayName;
+    $('modal-preview').innerHTML = '';
+
+    $('modal-meta').innerHTML = `
+      <dt>สถานะ</dt><dd>${driveFileStatusBadge(item.status)}</dd>
+      <dt>ชื่อไฟล์บน Drive</dt><dd>${escapeHtml(item.storedFileName || '-')}</dd>
+      <dt>ชื่อไฟล์ต้นฉบับ (LINE)</dt><dd>${escapeHtml(item.originalFileName || '-')}${item.isRenamed ? ' <span class="badge badge-warn">เปลี่ยนชื่อกันซ้ำ</span>' : ''}</dd>
+      <dt>ชื่อคนส่ง</dt><dd>${escapeHtml(item.senderName || '-')}</dd>
+      <dt>กลุ่มแชท</dt><dd>${escapeHtml(item.groupName || '-')} <code>${escapeHtml(item.groupId || '-')}</code></dd>
+      <dt>เวลาที่ส่ง</dt><dd>${escapeHtml(formatDateTime(item.timestamp))}</dd>
+      <dt>ขนาดไฟล์</dt><dd>${item.bytes ? escapeHtml(formatBytes(item.bytes)) : '-'}</dd>
+      <dt>ประเภทไฟล์</dt><dd>${escapeHtml(item.mimeType || '-')}</dd>
+      <dt>Drive File ID</dt><dd><code>${escapeHtml(item.driveFileId || '-')}</code></dd>
+      <dt>สำเนาสำรองชั่วคราว</dt><dd>${item.hasLocalSpool ? 'ยังมีไฟล์รออัปโหลดในเครื่อง' : 'ไม่มี'}</dd>
+      ${item.lastError ? `<dt>ข้อผิดพลาดล่าสุด</dt><dd class="error-text">${escapeHtml(item.lastError)}</dd>` : ''}
+    `;
+
+    const actions = $('modal-actions');
+    actions.innerHTML = '';
+    if (item.status === 'saved' && item.driveFileId) {
+      const dl = document.createElement('a');
+      dl.href = `/api/files/${encodeURIComponent(item.driveFileId)}/download`;
+      dl.className = 'btn btn-primary btn-sm';
+      dl.textContent = 'ดาวน์โหลดไฟล์';
+      actions.appendChild(dl);
+    }
+    if (item.webViewLink) {
+      const ext = document.createElement('a');
+      ext.href = item.webViewLink;
+      ext.target = '_blank';
+      ext.rel = 'noreferrer';
+      ext.className = 'btn btn-secondary btn-sm';
+      ext.textContent = 'เปิดใน Google Drive';
+      actions.appendChild(ext);
+    }
+    if (item.status === 'failed' && item.messageId) {
+      const rBtn = document.createElement('button');
+      rBtn.type = 'button';
+      rBtn.className = 'btn btn-primary btn-sm';
+      rBtn.textContent = 'ลองอัปโหลดซ้ำ (Retry)';
+      rBtn.addEventListener('click', async () => {
+        await retrySingleFile(item.messageId);
+        closeMediaModal();
+      });
+      actions.appendChild(rBtn);
+    }
+    $('media-modal').classList.remove('hidden');
+  }
+
+  async function retrySingleFile(messageId) {
+    try {
+      const res = await api('/api/files/retry', { method: 'POST', body: { messageId } });
+      if (res.succeeded > 0) showToast('อัปโหลดไฟล์ขึ้น Google Drive สำเร็จแล้ว', 'ok');
+      else showToast(`ยังอัปโหลดไม่สำเร็จ: ${res.results[0]?.error || 'ไม่ทราบสาเหตุ'}`, 'err');
+      await loadAdminDriveFiles(true);
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
   }
 
   // ---------- Overview ----------
@@ -204,17 +409,28 @@
           : `<span class="badge badge-err">เชื่อมต่อไม่ได้</span> ${escapeHtml(report.lineApi.error)}`
       }</div>`
     );
+    if (report.googleDrive) {
+      rows.push(
+        `<div><strong>Google Drive:</strong> ${
+          !report.googleDrive.configured
+            ? '<span class="badge badge-muted">ยังไม่ได้เชื่อมต่อ</span>'
+            : report.googleDrive.ok
+              ? `<span class="badge badge-ok">เชื่อมต่อได้</span> ${escapeHtml(report.googleDrive.email || '')}`
+              : `<span class="badge badge-err">เชื่อมต่อไม่ได้</span> ${escapeHtml(report.googleDrive.error)}`
+        }</div>`
+      );
+    }
     rows.push(
       `<div><strong>โฟลเดอร์ปลายทาง:</strong> <code>${escapeHtml(report.storage.saveDir)}</code> (${
         report.storage.writable ? 'เขียนได้ปกติ' : 'เขียนไม่ได้'
       })</div>`
     );
     rows.push(
-      `<div><strong>ความสมบูรณ์ไฟล์:</strong> บันทึกแล้ว ${report.integrity.totalSavedEntries} ไฟล์ (${formatBytes(
+      `<div><strong>ความสมบูรณ์ไฟล์:</strong> รูปภาพ ${report.integrity.totalSavedEntries} ไฟล์ (${formatBytes(
         report.integrity.totalBytes
-      )}), ไฟล์หาย ${report.integrity.missingFiles}, ขนาด 0 ไบต์ ${report.integrity.emptyFiles}, โหลดพลาดค้าง ${
+      )}), รูปหาย ${report.integrity.missingFiles}, ขนาด 0 ไบต์ ${report.integrity.emptyFiles}, รูปพลาด ${
         report.integrity.failedEntries
-      }</div>`
+      }, ไฟล์ Drive พลาด ${report.integrity.failedFiles || 0}</div>`
     );
     if (report.warnings.length > 0) {
       rows.push(
@@ -577,8 +793,38 @@
       $('cfg-organize').checked = Boolean(s.organizeByMonth);
       $('cfg-videos').checked = Boolean(s.saveVideos);
       $('cfg-public-gallery').checked = s.publicGalleryEnabled !== false;
+      $('cfg-save-files').checked = s.saveFilesEnabled !== false;
+      $('cfg-keep-local-file').checked = Boolean(s.keepLocalFileCopy);
+      $('cfg-max-file-mb').value = String(s.maxFileSizeMb || 50);
       $('cfg-webhook-url').value = s.publicWebhookUrl || '';
       $('cmd-gallery-url').textContent = `${window.location.origin}/gallery`;
+
+      // Google Drive settings
+      $('cfg-g-client-id').value = s.googleClientId || '';
+      $('cfg-g-client-secret').value = '';
+      $('hint-g-secret').textContent = s.hasGoogleClientSecret ? s.googleClientSecretMasked : 'ยังไม่ตั้งค่า';
+      $('cfg-g-folder-id').value = s.googleDriveFolderId || '';
+      const redirectUri = `${window.location.origin}/api/google/oauth/callback`;
+      state.lastRedirectUri = redirectUri;
+      $('cfg-g-redirect-uri').textContent = redirectUri;
+
+      const statusText = $('gdrive-status-text');
+      const discBtn = $('gdrive-disconnect-btn');
+      if (s.isDriveConfigured) {
+        statusText.innerHTML = `<span class="badge badge-ok">เชื่อมต่อแล้ว</span> ${escapeHtml(s.googleUserEmail || 'Google Account')}`;
+        discBtn.classList.remove('hidden');
+      } else {
+        statusText.innerHTML = '<span class="badge badge-warn">ยังไม่ได้เชื่อมต่อ Google Drive</span>';
+        discBtn.classList.add('hidden');
+      }
+
+      const folderHint = $('gdrive-folder-hint');
+      if (s.googleDriveFolderId) {
+        folderHint.textContent = `โฟลเดอร์ปลายทางปัจจุบัน: ${s.googleDriveFolderName || s.googleDriveFolderId} (${s.googleDriveFolderId})`;
+        folderHint.classList.remove('hidden');
+      } else {
+        folderHint.classList.add('hidden');
+      }
 
       const preview = $('cfg-webhook-preview');
       if (s.publicWebhookUrl) {
@@ -677,7 +923,7 @@
         });
         showToast('ตั้งค่าเริ่มต้นสำเร็จ!', 'ok');
         showView('view-app');
-        switchTab('overview');
+        switchTab('files');
       } catch (err) {
         showToast(err.message, 'err');
       } finally {
@@ -697,7 +943,7 @@
         });
         $('login-password').value = '';
         showView('view-app');
-        switchTab('overview');
+        switchTab('files');
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
@@ -723,6 +969,135 @@
         showToast(err.message, 'err');
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    async function doRetryAllFiles(btn) {
+      btn.disabled = true;
+      try {
+        const res = await api('/api/files/retry', { method: 'POST', body: {} });
+        if (res.attempted === 0) showToast('ไม่มีไฟล์ที่อัปโหลดไม่สำเร็จค้างอยู่', 'ok');
+        else showToast(`ลองอัปโหลดซ้ำ ${res.attempted} ไฟล์: สำเร็จ ${res.succeeded}, พลาด ${res.failed}`, res.failed === 0 ? 'ok' : 'info');
+        if (state.currentTab === 'files') await loadAdminDriveFiles(true);
+        else await loadOverview();
+      } catch (err) {
+        showToast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $('af-retry-all').addEventListener('click', (e) => doRetryAllFiles(e.currentTarget));
+    $('btn-retry-files-ov').addEventListener('click', (e) => doRetryAllFiles(e.currentTarget));
+
+    $('af-refresh-drive').addEventListener('click', () => {
+      loadAdminDriveFiles(true).then(() => showToast('รีเฟรชข้อมูลจาก Google Drive แล้ว', 'ok'));
+    });
+    $('af-apply').addEventListener('click', () => {
+      state.fileOffset = 0;
+      loadAdminDriveFiles(false);
+    });
+    $('af-q').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        state.fileOffset = 0;
+        loadAdminDriveFiles(false);
+      }
+    });
+    $('af-sender').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        state.fileOffset = 0;
+        loadAdminDriveFiles(false);
+      }
+    });
+    $('af-reset').addEventListener('click', () => {
+      $('af-q').value = '';
+      $('af-sender').value = '';
+      $('af-group').value = '';
+      $('af-ext').value = '';
+      $('af-status').value = '';
+      $('af-from').value = '';
+      $('af-to').value = '';
+      state.fileOffset = 0;
+      loadAdminDriveFiles(false);
+    });
+    $('af-prev').addEventListener('click', () => {
+      state.fileOffset = Math.max(0, state.fileOffset - state.fileLimit);
+      loadAdminDriveFiles(false);
+    });
+    $('af-next').addEventListener('click', () => {
+      state.fileOffset += state.fileLimit;
+      loadAdminDriveFiles(false);
+    });
+
+    // Google Drive OAuth buttons
+    $('gdrive-connect-btn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/google/auth-url', {
+          method: 'POST',
+          body: {
+            googleClientId: $('cfg-g-client-id').value.trim(),
+            googleClientSecret: $('cfg-g-client-secret').value.trim(),
+            redirectUri: state.lastRedirectUri || `${window.location.origin}/api/google/oauth/callback`,
+          },
+        });
+        $('gdrive-code-wrap').classList.remove('hidden');
+        window.open(res.authUrl, '_blank', 'noopener');
+        showToast('เปิดหน้ายืนยันสิทธิ์ Google แล้ว หากไม่ redirect กลับมาอัตโนมัติให้นำ URL มาวางในช่องด้านล่าง', 'info');
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+
+    $('gdrive-exchange-btn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/google/exchange-code', {
+          method: 'POST',
+          body: {
+            code: $('gdrive-auth-code').value.trim(),
+            redirectUri: state.lastRedirectUri || `${window.location.origin}/api/google/oauth/callback`,
+          },
+        });
+        $('gdrive-auth-code').value = '';
+        $('gdrive-code-wrap').classList.add('hidden');
+        showToast(`เชื่อมต่อ Google Drive สำเร็จ (${res.email || ''})`, 'ok');
+        await loadSettings();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+
+    $('gdrive-test-btn').addEventListener('click', async () => {
+      const el = $('gdrive-test-result');
+      el.textContent = 'กำลังทดสอบ...';
+      el.className = 'inline-status';
+      try {
+        const res = await api('/api/google/test', { method: 'POST' });
+        el.textContent = `✓ เชื่อมต่อได้: ${res.email || ''}${res.folder ? ` (โฟลเดอร์: ${res.folder.name})` : ''}`;
+        el.className = 'inline-status ok';
+      } catch (err) {
+        el.textContent = `✕ ${err.message}`;
+        el.className = 'inline-status err';
+      }
+    });
+
+    $('gdrive-create-folder-btn').addEventListener('click', async () => {
+      try {
+        const name = $('cfg-g-new-folder').value.trim() || 'LINE_Group_Files';
+        const res = await api('/api/google/create-folder', { method: 'POST', body: { name } });
+        showToast(`สร้างโฟลเดอร์ "${res.folder.name}" ใน Google Drive แล้ว`, 'ok');
+        await loadSettings();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+
+    $('gdrive-disconnect-btn').addEventListener('click', async () => {
+      try {
+        await api('/api/google/disconnect', { method: 'POST' });
+        showToast('ตัดการเชื่อมต่อ Google Drive แล้ว', 'ok');
+        await loadSettings();
+      } catch (err) {
+        showToast(err.message, 'err');
       }
     });
 
@@ -832,6 +1207,12 @@
             organizeByMonth: $('cfg-organize').checked,
             saveVideos: $('cfg-videos').checked,
             publicGalleryEnabled: $('cfg-public-gallery').checked,
+            saveFilesEnabled: $('cfg-save-files').checked,
+            keepLocalFileCopy: $('cfg-keep-local-file').checked,
+            maxFileSizeMb: Number($('cfg-max-file-mb').value) || 50,
+            googleClientId: $('cfg-g-client-id').value.trim(),
+            googleClientSecret: $('cfg-g-client-secret').value.trim(),
+            googleDriveFolderId: $('cfg-g-folder-id').value.trim(),
             publicWebhookUrl: $('cfg-webhook-url').value.trim(),
           },
         });
@@ -895,7 +1276,7 @@
         showView('view-login');
       } else {
         showView('view-app');
-        switchTab('overview');
+        switchTab('files');
       }
     } catch (err) {
       showToast(`ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ${err.message}`, 'err');
